@@ -5,6 +5,7 @@ import cors from "cors";
 import connectDB from "./utils/db.js";
 import authRoutes from "./routes/auth.route.js";
 import matchRoutes from "./routes/match.route.js";
+import predictionRoutes from "./routes/prediction.route.js";
 import { attachWebSocketHub } from "./ws/hub.js";
 import { ensureDemoMatch, startDemoSimulator } from "./simulator/demo.js";
 
@@ -20,6 +21,7 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
+app.use("/api/matches", predictionRoutes);
 
 const server = http.createServer(app);
 attachWebSocketHub(server);

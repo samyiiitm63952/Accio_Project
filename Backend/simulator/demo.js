@@ -2,6 +2,7 @@ import { Match } from "../models/match.model.js";
 import { Ball } from "../models/ball.model.js";
 import { Scoreboard } from "../utils/scoreboard.js";
 import { broadcastToMatch } from "../ws/hub.js";
+import { scoreOverPredictions } from "../controllers/prediction.controller.js";
 
 const BATTERS_A = ["R. Sharma", "V. Kohli", "S. Gill", "S. Yadav", "H. Pandya", "R. Jadeja"];
 const BOWLERS_B = ["J. Bumrah", "M. Starc", "P. Cummins", "R. Khan", "T. Boult"];
@@ -104,6 +105,16 @@ export const emitNextBall = async (matchId = "demo", overrides = {}) => {
   const event = { type: "ball", seq: ball.seq, ball, scoreboard: updatedScoreboard };
 
   broadcastToMatch(matchId, event);
+
+  if (isLegal && updatedScoreboard.legalBalls % 6 === 0) {
+    const overBalls = [...inningsBalls, ball].filter((b) => b.over === over);
+    const overRuns = overBalls.reduce(
+      (sum, b) => sum + (b.runsOffBat ?? 0) + (b.extras ?? 0),
+      0
+    );
+    await scoreOverPredictions(matchId, match.currentInnings, over, overRuns);
+  }
+
   return event;
 };
 
