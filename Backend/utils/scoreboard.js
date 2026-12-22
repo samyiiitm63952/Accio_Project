@@ -4,7 +4,7 @@ export const formatOvers = (legalBalls)=>{
   return `${completedovers}.${remainingballs}`
 }
 
-export const scoreboard = (balls=[])=>{
+export const Scoreboard = (balls=[])=>{
   let runs = 0;
   let wickets = 0;
   let legalBalls = 0;
