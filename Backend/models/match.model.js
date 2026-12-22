@@ -34,6 +34,10 @@ const matchSchema = new mongoose.Schema({
     totalOvers:{
         type:Number,
         default:5
+    },
+    loopStartSeq:{
+        type:Number,
+        default:0
     }
 },{timestamps:true});
 
