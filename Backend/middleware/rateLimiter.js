@@ -1,7 +1,7 @@
 import {rateLimit} from "express-rate-limit"
 export const chatRateLimiter = rateLimit({
-	windowMs: 10*1000, // 15 minutes
-	limit: 5, // Limit each IP to 100 requests per `window` (here, per 15 minutes)
+	windowMs: 10*1000, 
+	limit: 5, 
 	statusCode:429,
     keyGenerator: (req) => req.id,
     message: {
