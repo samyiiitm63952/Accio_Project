@@ -1,5 +1,10 @@
-const CACHE_NAME = "krikbuzz-shell-v1";
-const SHELL_URLS = ["/", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "krikbuzz-shell-v3";
+const SHELL_URLS = [
+  "/",
+  "/manifest.json",
+  "/krikbuzz-title.png",
+  "/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 import {
   CalendarDays,
   Code2,
@@ -15,7 +16,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useMatchSocket } from "@/hooks/useMatchSocket";
 import { apiFetch } from "@/lib/utils";
-import { BrandMark, StadiumHeroArtwork } from "@/components/match/HeroVisuals";
+import { StadiumHeroArtwork } from "@/components/match/HeroVisuals";
 import Scoreboard from "@/components/match/Scoreboard";
 import BallFeed from "@/components/match/BallFeed";
 import PredictionPanel from "@/components/match/PredictionPanel";
@@ -118,12 +119,17 @@ export default function Home() {
           <StadiumHeroArtwork />
 
           <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <BrandMark />
-              <h1 className="text-lg font-semibold tracking-tight text-white">
-                KrikBuzz
-              </h1>
-            </div>
+            <h1 className="flex items-center">
+              <Image
+                src="/krikbuzz-title.png"
+                alt="KrikBuzz Live"
+                width={176}
+                height={65}
+                priority
+                className="h-9 w-auto object-contain drop-shadow-xs sm:h-10"
+              />
+              <span className="sr-only">KrikBuzz Live</span>
+            </h1>
 
             <div className="flex items-center gap-2">
               {user?.role === "admin" && (
