@@ -74,12 +74,62 @@ export const generateBallCommentary = async (ball, scoreboard) => {
   }
 };
 
+const fallbackMatchAnswer = (question, matchStats, noDataMsg) => {
+  const q = String(question || "").toLowerCase();
+  const activeScore =
+    matchStats?.currentInnings === 2 ? matchStats?.innings2 : matchStats?.innings1;
+  const activeTeam =
+    matchStats?.currentInnings === 2 ? matchStats?.teamB : matchStats?.teamA;
+
+  if (q.includes("top scorer") || q.includes("most runs") || q.includes("highest scorer")) {
+    const entries = Object.entries(matchStats?.batters || {});
+    if (entries.length === 0) return noDataMsg;
+    entries.sort((a, b) => b[1].runs - a[1].runs);
+    const [name, stat] = entries[0];
+    return `${name} is the top scorer with ${stat.runs} run(s) off ${stat.balls} ball(s).`;
+  }
+
+  if (q.includes("top bowler") || q.includes("most wickets") || q.includes("best bowler")) {
+    const entries = Object.entries(matchStats?.bowlers || {});
+    if (entries.length === 0) return noDataMsg;
+    entries.sort((a, b) =>
+      b[1].wickets !== a[1].wickets
+        ? b[1].wickets - a[1].wickets
+        : a[1].runsConceded - b[1].runsConceded
+    );
+    const [name, stat] = entries[0];
+    return `${name} leads the bowling with ${stat.wickets} wicket(s) for ${stat.runsConceded} run(s).`;
+  }
+
+  if (q.includes("run rate") || q.includes("crr")) {
+    if (!activeScore) return noDataMsg;
+    return `${activeTeam}'s current run rate is ${Number(activeScore.runRate ?? 0).toFixed(2)} (${activeScore.runs}/${activeScore.wickets} in ${activeScore.overs} overs).`;
+  }
+
+  if (q.includes("wicket")) {
+    if (!activeScore) return noDataMsg;
+    return `${activeScore.wickets} wicket(s) have fallen in the current innings (${activeTeam}: ${activeScore.runs}/${activeScore.wickets} in ${activeScore.overs} overs).`;
+  }
+
+  if (q.includes("score") && (q.includes("current") || q.includes("match") || q.includes("now"))) {
+    if (!activeScore) return noDataMsg;
+    return `${activeTeam} is ${activeScore.runs}/${activeScore.wickets} in ${activeScore.overs} overs (RR ${Number(activeScore.runRate ?? 0).toFixed(2)}).`;
+  }
+
+  return noDataMsg;
+};
+
 export const answerMatchQuestion = async (question, matchStats, previousInteractionId = null) => {
   const noDataMsg = "I don't have enough match data to answer that.";
 
   try {
     const ai = getAI();
-    if (!ai) return { answer: noDataMsg, interactionId: null };
+    if (!ai) {
+      return {
+        answer: fallbackMatchAnswer(question, matchStats, noDataMsg),
+        interactionId: null,
+      };
+    }
 
     const interaction = await ai.interactions.create({
       model: "gemini-2.5-flash",
@@ -94,7 +144,11 @@ export const answerMatchQuestion = async (question, matchStats, previousInteract
       answer: interaction.output_text?.trim() || noDataMsg,
       interactionId: interaction.id || null,
     };
-  } catch {
-    return { answer: noDataMsg, interactionId: null };
+  } catch (error) {
+    console.error("[gemini] ask fallback:", error.message);
+    return {
+      answer: fallbackMatchAnswer(question, matchStats, noDataMsg),
+      interactionId: null,
+    };
   }
 };
