@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.route.js";
 import matchRoutes from "./routes/match.route.js";
 import predictionRoutes from "./routes/prediction.route.js";
 import chatRoutes from "./routes/chat.route.js";
+import aiRoutes from "./routes/ai.route.js";
 import { attachWebSocketHub } from "./ws/hub.js";
 import { ensureDemoMatch, startDemoSimulator } from "./simulator/demo.js";
 
@@ -24,6 +25,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/matches", chatRoutes);
+app.use("/api/matches", aiRoutes);
 
 const server = http.createServer(app);
 attachWebSocketHub(server);

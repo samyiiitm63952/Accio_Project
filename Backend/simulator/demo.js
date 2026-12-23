@@ -3,6 +3,8 @@ import { Ball } from "../models/ball.model.js";
 import { Scoreboard } from "../utils/scoreboard.js";
 import { broadcastToMatch } from "../ws/hub.js";
 import { scoreOverPredictions } from "../controllers/prediction.controller.js";
+import { generateBallCommentary } from "../utils/gemini.js";
+
 
 const BATTERS_A = ["R. Sharma", "V. Kohli", "S. Gill", "S. Yadav", "H. Pandya", "R. Jadeja"];
 const BOWLERS_B = ["J. Bumrah", "M. Starc", "P. Cummins", "R. Khan", "T. Boult"];
@@ -105,6 +107,13 @@ export const emitNextBall = async (matchId = "demo", overrides = {}) => {
   const event = { type: "ball", seq: ball.seq, ball, scoreboard: updatedScoreboard };
 
   broadcastToMatch(matchId, event);
+
+  generateBallCommentary(ball, updatedScoreboard)
+    .then(async (commentary) => {
+      await Ball.updateOne({ _id: ball._id }, { commentary });
+      broadcastToMatch(matchId, { type: "commentary", seq: ball.seq, commentary });
+    })
+    .catch((err) => console.error("[commentary] error:", err.message));
 
   if (isLegal && updatedScoreboard.legalBalls % 6 === 0) {
     const overBalls = [...inningsBalls, ball].filter((b) => b.over === over);

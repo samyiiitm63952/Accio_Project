@@ -36,9 +36,9 @@ export const postChat = async(req,res)=>{
 
 export const getChatMessages = async(req,res)=>{
     try{
-        const messages = await ChatMessage.find({matchId:req.params.id}).Sort({createdAt:-1}).limit(50).lean()
+        const messages = await ChatMessage.find({matchId:req.params.id}).sort({createdAt:-1}).limit(50).lean()
         return res.status(200).json({
-            message: messages.reverse(),
+            messages: messages.reverse(),
             success: true
         })
     }catch(err){
