@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { API_BASE_URL, NEXT_PUBLIC_WS_URL } from "@/utils/data";
 
 const DEFAULT_SCOREBOARD = {
@@ -12,16 +12,33 @@ const DEFAULT_SCOREBOARD = {
 };
 
 const CACHE_PREFIX = "krikbuzz_offline_";
+const MAX_CACHED_BALLS = 20;
+const MAX_IN_MEMORY_BALLS = 120;
+
+function subscribeOnlineStatus(callback) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
 
 export const useMatchSocket = (matchId = "demo") => {
   const [matchInfo, setMatchInfo] = useState(null);
+  const [allMatches, setAllMatches] = useState([]);
   const [balls, setBalls] = useState([]);
   const [scoreboard, setScoreboard] = useState(DEFAULT_SCOREBOARD);
   const [chats, setChats] = useState([]);
   const [status, setStatus] = useState("connecting");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isOffline, setIsOffline] = useState(false);
+
+  const isOffline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    () => !navigator.onLine,
+    () => false
+  );
 
   const lastSeqRef = useRef(0);
   const [retryTick, setRetryTick] = useState(0);
@@ -29,22 +46,11 @@ export const useMatchSocket = (matchId = "demo") => {
   const retry = useCallback(() => {
     setError(null);
     setStatus("connecting");
+    setLoading(true);
     setRetryTick((t) => t + 1);
   }, []);
 
-  // Track browser online/offline state for PWA offline scorecard
-  useEffect(() => {
-    const updateOnline = () => setIsOffline(!navigator.onLine);
-    updateOnline();
-    window.addEventListener("online", updateOnline);
-    window.addEventListener("offline", updateOnline);
-    return () => {
-      window.removeEventListener("online", updateOnline);
-      window.removeEventListener("offline", updateOnline);
-    };
-  }, []);
-
-  // Persist latest scorecard snapshot for offline mode
+  // Persist latest scorecard snapshot for PWA offline mode
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -52,7 +58,7 @@ export const useMatchSocket = (matchId = "demo") => {
         JSON.stringify({
           matchInfo,
           scoreboard,
-          balls: balls.slice(0, 20),
+          balls: balls.slice(0, MAX_CACHED_BALLS),
           updatedAt: Date.now(),
         })
       );
@@ -67,27 +73,37 @@ export const useMatchSocket = (matchId = "demo") => {
     let active = true;
 
     lastSeqRef.current = 0;
-    setBalls([]);
-    setChats([]);
-    setLoading(true);
-    setError(null);
 
-    // Load cached offline snapshot immediately if available
-    try {
-      const cached = localStorage.getItem(`${CACHE_PREFIX}${matchId}`);
-      if (cached) {
+    const hydrateFromCache = () => {
+      try {
+        const cached = localStorage.getItem(`${CACHE_PREFIX}${matchId}`);
+        if (!cached) return false;
         const parsed = JSON.parse(cached);
         if (parsed.matchInfo) setMatchInfo(parsed.matchInfo);
         if (parsed.scoreboard) setScoreboard(parsed.scoreboard);
-        if (Array.isArray(parsed.balls) && parsed.balls.length > 0 && !navigator.onLine) {
+        if (Array.isArray(parsed.balls) && parsed.balls.length > 0) {
           setBalls(parsed.balls);
+          const maxSeq = parsed.balls.reduce(
+            (max, b) => (typeof b?.seq === "number" && b.seq > max ? b.seq : max),
+            0
+          );
+          if (maxSeq > lastSeqRef.current) {
+            lastSeqRef.current = maxSeq;
+          }
         }
+        return true;
+      } catch {
+        return false;
       }
-    } catch {
-      // Ignore cache read error
-    }
+    };
 
     const loadInitial = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        hydrateFromCache();
+        if (active) setLoading(false);
+        return;
+      }
+
       try {
         const [matchesRes, chatRes] = await Promise.all([
           fetch(`${API_BASE_URL}/api/matches`),
@@ -98,7 +114,9 @@ export const useMatchSocket = (matchId = "demo") => {
 
         if (matchesRes.ok) {
           const matchesData = await matchesRes.json();
-          const current = (matchesData.matches || []).find((m) => m.id === matchId);
+          const list = matchesData.matches || [];
+          setAllMatches(list);
+          const current = list.find((m) => m.id === matchId);
           if (current) {
             setMatchInfo(current);
             if (current.scoreboard) setScoreboard(current.scoreboard);
@@ -109,9 +127,15 @@ export const useMatchSocket = (matchId = "demo") => {
           const chatData = await chatRes.json();
           setChats(chatData.messages || []);
         }
-      } catch (err) {
-        if (active) {
-          setError("Unable to reach match server. Showing cached data if available.");
+      } catch {
+        if (!active) return;
+        const hasCache = hydrateFromCache();
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          setError(
+            hasCache
+              ? "Unable to reach match server. Showing cached data."
+              : "Unable to reach match server. Check your connection and retry."
+          );
         }
       } finally {
         if (active) setLoading(false);
@@ -120,6 +144,10 @@ export const useMatchSocket = (matchId = "demo") => {
 
     const connect = () => {
       if (!active) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setStatus("reconnecting");
+        return;
+      }
 
       ws = new WebSocket(
         `${NEXT_PUBLIC_WS_URL}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`
@@ -146,7 +174,9 @@ export const useMatchSocket = (matchId = "demo") => {
               lastSeqRef.current = msg.seq;
             }
             setBalls((prev) =>
-              prev.some((b) => b.seq === msg.ball.seq) ? prev : [msg.ball, ...prev]
+              prev.some((b) => b.seq === msg.ball.seq)
+                ? prev
+                : [msg.ball, ...prev].slice(0, MAX_IN_MEMORY_BALLS)
             );
             if (msg.scoreboard) {
               setScoreboard(msg.scoreboard);
@@ -178,18 +208,32 @@ export const useMatchSocket = (matchId = "demo") => {
       };
 
       ws.onclose = () => {
-        if (active) {
-          setStatus("reconnecting");
+        if (!active) return;
+        setStatus("reconnecting");
+        if (typeof navigator === "undefined" || navigator.onLine) {
           timer = setTimeout(connect, 2000);
         }
       };
     };
 
+    const handleOnline = () => {
+      if (!active) return;
+      clearTimeout(timer);
+      setError(null);
+      setStatus("connecting");
+      loadInitial();
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        connect();
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
     loadInitial();
     connect();
 
     return () => {
       active = false;
+      window.removeEventListener("online", handleOnline);
       clearTimeout(timer);
       ws?.close();
     };
@@ -197,6 +241,7 @@ export const useMatchSocket = (matchId = "demo") => {
 
   return {
     matchInfo,
+    allMatches,
     balls,
     scoreboard,
     chats,

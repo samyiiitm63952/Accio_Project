@@ -1,40 +1,59 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/utils";
 
 const STORAGE_KEY = "krikbuzz_auth";
+const AUTH_EVENT = "krikbuzz-auth-change";
+const EMPTY_AUTH = { token: null, user: null };
+
+let cachedRaw = null;
+let cachedParsed = EMPTY_AUTH;
+
+function readAuthSnapshot() {
+  if (typeof window === "undefined") return EMPTY_AUTH;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === cachedRaw) return cachedParsed;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedParsed = EMPTY_AUTH;
+      return cachedParsed;
+    }
+    const parsed = JSON.parse(raw);
+    cachedParsed =
+      parsed?.token && parsed?.user
+        ? { token: parsed.token, user: parsed.user }
+        : EMPTY_AUTH;
+    return cachedParsed;
+  } catch {
+    return EMPTY_AUTH;
+  }
+}
+
+function subscribeAuth(callback) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(AUTH_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(AUTH_EVENT, callback);
+  };
+}
 
 export function useAuth() {
-  const [token, setToken] = useState(null);
-  const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.token && parsed?.user) {
-          setToken(parsed.token);
-          setUser(parsed.user);
-        }
-      }
-    } catch {
-      // Ignore corrupted localStorage
-    } finally {
-      setReady(true);
-    }
-  }, []);
+  const { token, user } = useSyncExternalStore(
+    subscribeAuth,
+    readAuthSnapshot,
+    () => EMPTY_AUTH
+  );
 
   const saveAuth = useCallback((nextToken, nextUser) => {
-    setToken(nextToken);
-    setUser(nextUser);
     try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({ token: nextToken, user: nextUser })
       );
+      window.dispatchEvent(new Event(AUTH_EVENT));
     } catch {
       // Ignore storage quota issues
     }
@@ -65,14 +84,13 @@ export function useAuth() {
   );
 
   const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      window.dispatchEvent(new Event(AUTH_EVENT));
     } catch {
       // Ignore
     }
   }, []);
 
-  return { token, user, ready, login, signup, logout };
+  return { token, user, login, signup, logout };
 }

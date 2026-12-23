@@ -1,16 +1,15 @@
 "use client";
 
+import { useState } from "react";
+import { Radio } from "lucide-react";
+import BallBadge, { formatBallSummary } from "@/components/match/BallBadge";
 import { LoadingRows, EmptyState } from "@/components/ui/StateNotice";
 
-function getBadge(ball) {
-  if (ball.isWicket) return { text: "W", cls: "bg-red-600 text-white" };
-  if (!ball.isLegal) return { text: "EX", cls: "bg-amber-500 text-zinc-950" };
-  if (ball.runsOffBat === 6) return { text: "6", cls: "bg-purple-600 text-white" };
-  if (ball.runsOffBat === 4) return { text: "4", cls: "bg-emerald-600 text-white" };
-  return { text: String(ball.runsOffBat ?? 0), cls: "bg-zinc-800 text-zinc-200" };
-}
+const PAGE_SIZE = 30;
 
 export default function BallFeed({ balls = [], loading }) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
   if (loading && balls.length === 0) {
     return <LoadingRows count={5} />;
   }
@@ -18,60 +17,82 @@ export default function BallFeed({ balls = [], loading }) {
   if (balls.length === 0) {
     return (
       <EmptyState
+        icon={Radio}
         title="No deliveries yet"
-        subtitle="Live balls will appear here automatically every few seconds."
+        subtitle="Live balls and AI commentary will stream here automatically every few seconds."
       />
     );
   }
 
-  const visibleBalls = balls.slice(0, 30);
+  const visibleBalls = balls.slice(0, limit);
+  const remaining = balls.length - visibleBalls.length;
 
   return (
-    <div className="space-y-2.5" aria-label="Ball-by-ball commentary feed">
-      {visibleBalls.map((ball) => {
-        const badge = getBadge(ball);
-        return (
-          <article
-            key={ball.seq}
-            className="rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-3.5 transition hover:border-zinc-700"
-          >
-            <div className="flex items-start justify-between gap-3">
+    <section
+      aria-labelledby="ball-feed-heading"
+      className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-xs"
+    >
+      <div className="flex items-center justify-between border-b border-zinc-100 px-4 pt-3">
+        <h2
+          id="ball-feed-heading"
+          className="border-b-2 border-red-600 pb-2.5 text-sm font-semibold tracking-tight text-red-700"
+        >
+          Ball by Ball
+        </h2>
+        <span className="pb-2 text-xs font-normal text-zinc-600 tabular-nums">
+          {balls.length} {balls.length === 1 ? "delivery" : "deliveries"}
+        </span>
+      </div>
+
+      <div className="divide-y divide-zinc-100">
+        {visibleBalls.map((ball, idx) => {
+          const isHighlight = idx === 0 || ball.isWicket || ball.runsOffBat === 4 || ball.runsOffBat === 6;
+          return (
+            <article
+              key={ball.seq}
+              className={`flex items-start gap-3 px-4 py-3 transition-colors ${
+                idx === 0
+                  ? "bg-rose-50/75"
+                  : isHighlight
+                  ? "bg-rose-50/25 hover:bg-rose-50/45"
+                  : "bg-white hover:bg-zinc-50/70"
+              }`}
+            >
+              <span className="w-9 shrink-0 pt-1.5 text-xs font-semibold text-zinc-700 tabular-nums">
+                {ball.over}.{ball.ballInOver}
+              </span>
+
+              <BallBadge ball={ball} variant="feed" />
+
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs text-zinc-400">
-                  <span className="font-mono font-semibold text-emerald-400">
-                    {ball.over}.{ball.ballInOver}
-                  </span>
-                  <span>•</span>
-                  <span className="truncate font-medium text-zinc-200">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-medium text-zinc-900">
                     {ball.bowler} to {ball.batsman}
-                  </span>
-                  <span className="ml-auto text-[10px] text-zinc-500 tabular-nums">
+                  </p>
+                  <span className="shrink-0 text-[11px] font-normal text-zinc-500 tabular-nums">
                     #{ball.seq}
                   </span>
                 </div>
-
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-100">
-                  {ball.commentary ? (
-                    ball.commentary
-                  ) : (
-                    <span className="text-zinc-400">
-                      {ball.isWicket
-                        ? `WICKET! ${ball.batsman} dismissed by ${ball.bowler}.`
-                        : `${ball.runsOffBat + ball.extras} run(s) off the delivery.`}
-                    </span>
-                  )}
+                <p className="mt-0.5 text-xs leading-relaxed text-zinc-700">
+                  {ball.commentary ? ball.commentary : formatBallSummary(ball)}
                 </p>
               </div>
+            </article>
+          );
+        })}
+      </div>
 
-              <span
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${badge.cls}`}
-              >
-                {badge.text}
-              </span>
-            </div>
-          </article>
-        );
-      })}
-    </div>
+      {remaining > 0 && (
+        <div className="border-t border-zinc-100 p-3">
+          <button
+            type="button"
+            onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
+            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+          >
+            Show earlier deliveries ({remaining} more)
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
