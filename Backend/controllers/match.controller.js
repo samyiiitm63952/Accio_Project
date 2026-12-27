@@ -24,6 +24,7 @@ export const getMatches = async (req, res) => {
           currentInnings: match.currentInnings,
           totalOvers: match.totalOvers,
           scoreboard: Scoreboard(inningsBalls),
+          lastInningsSummary: match.lastInningsSummary || null,
         };
       })
     );

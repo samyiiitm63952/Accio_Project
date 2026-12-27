@@ -3,7 +3,7 @@ import { Ball } from "../models/ball.model.js";
 import { Scoreboard } from "../utils/scoreboard.js";
 import { broadcastToMatch } from "../ws/hub.js";
 import { scoreOverPredictions } from "../controllers/prediction.controller.js";
-import { generateBallCommentary } from "../utils/gemini.js";
+import { generateBallCommentary, generateInningsSummary } from "../utils/gemini.js";
 
 
 const BATTERS_A = ["R. Sharma", "V. Kohli", "S. Gill", "S. Yadav", "H. Pandya", "R. Jadeja"];
@@ -64,6 +64,10 @@ export const emitNextBall = async (matchId = "demo", overrides = {}) => {
 
   // Innings khatam hone par 1 -> 2, ya 2 -> 1 (loop forever, seq kabhi reset nahi hoga)
   if (score.legalBalls >= maxLegalBalls || score.wickets >= 10) {
+    const completedInnings = match.currentInnings;
+    const completedBalls = inningsBalls;
+    const completedScore = score;
+
     if (match.currentInnings === 1) {
       match.currentInnings = 2;
     } else {
@@ -73,6 +77,13 @@ export const emitNextBall = async (matchId = "demo", overrides = {}) => {
     await match.save();
     inningsBalls = [];
     score = Scoreboard(inningsBalls);
+
+    generateInningsSummary(completedInnings, match, completedBalls, completedScore)
+      .then(async (summary) => {
+        await Match.updateOne({ matchId }, { lastInningsSummary: summary });
+        broadcastToMatch(matchId, { type: "innings_summary", summary });
+      })
+      .catch((err) => console.error("[innings_summary] error:", err.message));
   }
 
   const outcome = pickOutcome();

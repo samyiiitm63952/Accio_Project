@@ -38,6 +38,10 @@ const matchSchema = new mongoose.Schema({
     loopStartSeq:{
         type:Number,
         default:0
+    },
+    lastInningsSummary:{
+        type:mongoose.Schema.Types.Mixed,
+        default:null
     }
 },{timestamps:true});
 

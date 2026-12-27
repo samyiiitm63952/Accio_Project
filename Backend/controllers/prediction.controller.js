@@ -37,9 +37,17 @@ export const createPrediction = async (req, res) => {
     const matchId = req.params.id;
     const { innings, over, bucket } = req.body || {};
 
-    if (![1, 2].includes(Number(innings)) || Number(over) < 0 || !VALID_BUCKETS.includes(bucket)) {
+    const inningsNum = Number(innings);
+    const overNum = Number(over);
+
+    if (
+      ![1, 2].includes(inningsNum) ||
+      !Number.isInteger(overNum) ||
+      overNum < 0 ||
+      !VALID_BUCKETS.includes(bucket)
+    ) {
       return res.status(400).json({
-        message: "Valid innings (1|2), over (>=0), and bucket (0-5|6-10|11+) required",
+        message: "Valid innings (1|2), integer over (>=0), and bucket (0-5|6-10|11+) required",
         success: false,
       });
     }
@@ -49,11 +57,25 @@ export const createPrediction = async (req, res) => {
       return res.status(404).json({ message: `Match '${matchId}' not found`, success: false });
     }
 
-    // Lock check: agar is over ki pehli ball bhi aa chuki hai to prediction band
+    if (overNum >= (match.totalOvers || 5)) {
+      return res.status(400).json({
+        message: `Over must be less than totalOvers (${match.totalOvers || 5})`,
+        success: false,
+      });
+    }
+
+    if (inningsNum < match.currentInnings) {
+      return res.status(409).json({
+        message: "Innings has already finished; predictions are locked",
+        success: false,
+      });
+    }
+
+    // Lock check: if any delivery in this over has arrived in the active loop, lock predictions
     const overStarted = await Ball.exists({
       matchId,
-      innings: Number(innings),
-      over: Number(over),
+      innings: inningsNum,
+      over: overNum,
       seq: { $gte: match.loopStartSeq ?? 0 },
     });
 
@@ -67,8 +89,8 @@ export const createPrediction = async (req, res) => {
     const prediction = await Prediction.create({
       matchId,
       userId: req.id,
-      innings: Number(innings),
-      over: Number(over),
+      innings: inningsNum,
+      over: overNum,
       bucket,
     });
 

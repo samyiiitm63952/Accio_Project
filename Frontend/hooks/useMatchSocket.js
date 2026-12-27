@@ -30,6 +30,8 @@ export const useMatchSocket = (matchId = "demo") => {
   const [balls, setBalls] = useState([]);
   const [scoreboard, setScoreboard] = useState(DEFAULT_SCOREBOARD);
   const [chats, setChats] = useState([]);
+  const [inningsSummary, setInningsSummary] = useState(null);
+  const [latestWicket, setLatestWicket] = useState(null);
   const [status, setStatus] = useState("connecting");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -120,6 +122,7 @@ export const useMatchSocket = (matchId = "demo") => {
           if (current) {
             setMatchInfo(current);
             if (current.scoreboard) setScoreboard(current.scoreboard);
+            if (current.lastInningsSummary) setInningsSummary(current.lastInningsSummary);
           }
         }
 
@@ -180,11 +183,18 @@ export const useMatchSocket = (matchId = "demo") => {
             );
             if (msg.scoreboard) {
               setScoreboard(msg.scoreboard);
+              if (msg.ball.isWicket) {
+                setLatestWicket({ ...msg.ball, receivedAt: Date.now() });
+              }
             }
             setMatchInfo((prev) =>
               prev ? { ...prev, currentInnings: msg.ball.innings } : prev
             );
             setLoading(false);
+          }
+
+          if (msg.type === "innings_summary" && msg.summary) {
+            setInningsSummary(msg.summary);
           }
 
           if (msg.type === "commentary") {
@@ -245,6 +255,8 @@ export const useMatchSocket = (matchId = "demo") => {
     balls,
     scoreboard,
     chats,
+    inningsSummary,
+    latestWicket,
     status,
     loading,
     error,

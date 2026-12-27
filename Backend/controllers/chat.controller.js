@@ -4,10 +4,16 @@ import {broadcastToMatch} from "../ws/hub.js"
 
 export const postChat = async(req,res)=>{
     try{
-        const {text} = req.body;
+        const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
         if(!text){
             return res.status(400).json({
                 message:"Empty message received",
+                success:false
+            })
+        }
+        if(text.length > 300){
+            return res.status(400).json({
+                message:"Message cannot exceed 300 characters",
                 success:false
             })
         }
@@ -22,7 +28,7 @@ export const postChat = async(req,res)=>{
             matchId:req.params.id,
             userId:req.id,
             userName:req.user.name,
-            text:text.trim()
+            text
         });
         broadcastToMatch(req.params.id,{type:"chat",chat});
         res.status(201).json({ chat, success: true });
