@@ -81,7 +81,7 @@ export default function Home() {
     () => false
   );
 
-  const { token, user, login, signup, logout } = useAuth();
+  const { token, user, login, signup, updateProfile, logout } = useAuth();
   const {
     matchInfo,
     allMatches,
@@ -267,10 +267,24 @@ export default function Home() {
 
               {user ? (
                 <div className="flex items-center gap-1.5">
-                  <span className="inline-flex max-w-24 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-xs font-medium text-white sm:max-w-28">
-                    <User className="h-3.5 w-3.5 shrink-0 text-rose-100" strokeWidth={2} aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("dev")}
+                    aria-label="Open your profile"
+                    className="inline-flex max-w-28 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 py-1 pl-1.5 pr-2.5 text-xs font-medium text-white transition-colors hover:bg-white/25 sm:max-w-32"
+                  >
+                    {user.profilePhoto ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={user.profilePhoto}
+                        alt=""
+                        className="h-4 w-4 shrink-0 rounded-full object-cover ring-1 ring-white/50"
+                      />
+                    ) : (
+                      <User className="h-3.5 w-3.5 shrink-0 text-rose-100" strokeWidth={2} aria-hidden="true" />
+                    )}
                     <span className="truncate">{user.name}</span>
-                  </span>
+                  </button>
                   <button
                     type="button"
                     onClick={logout}
@@ -429,6 +443,7 @@ export default function Home() {
             user={user}
             onRequireAuth={openAuth}
             onLogout={logout}
+            onUpdateProfile={updateProfile}
           />
         </div>
       </main>

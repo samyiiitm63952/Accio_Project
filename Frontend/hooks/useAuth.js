@@ -83,6 +83,20 @@ export function useAuth() {
     [saveAuth]
   );
 
+  const updateProfile = useCallback(
+    async (updates) => {
+      if (!token) throw new Error("Sign in to update your profile");
+      const data = await apiFetch("/api/auth/profile", {
+        method: "PATCH",
+        token,
+        body: updates,
+      });
+      saveAuth(token, data.user);
+      return data;
+    },
+    [token, saveAuth]
+  );
+
   const logout = useCallback(() => {
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -92,5 +106,5 @@ export function useAuth() {
     }
   }, []);
 
-  return { token, user, login, signup, logout };
+  return { token, user, login, signup, updateProfile, logout };
 }

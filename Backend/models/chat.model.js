@@ -15,6 +15,10 @@ const chatSchema = new mongoose.Schema({
         required: true,
         maxlength: 300
     },
+    userAvatar: {
+        type: String,
+        default: ""
+    },
     text: { 
         type: String,
         required: true,

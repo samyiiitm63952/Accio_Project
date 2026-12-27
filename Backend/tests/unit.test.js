@@ -11,6 +11,7 @@ import {
   buildFallbackInningsSummary,
 } from "../utils/gemini.js";
 import { isAuthenticated, requireAdmin } from "../middleware/isAuthenticated.js";
+import { validateProfilePhoto, serializeUser } from "../controllers/auth.controller.js";
 
 test("formatOvers converts legal ball counts accurately", () => {
   assert.equal(formatOvers(0), "0.0");
@@ -155,4 +156,31 @@ test("auth middleware rejects missing bearer token and non-admin roles", async (
     nextCalled = true;
   });
   assert.equal(nextCalled, true);
+});
+
+test("validateProfilePhoto accepts valid image URLs/uploads and rejects unsafe values", () => {
+  assert.deepEqual(validateProfilePhoto(""), { valid: true, value: "" });
+  assert.deepEqual(validateProfilePhoto("https://example.com/a.jpg"), {
+    valid: true,
+    value: "https://example.com/a.jpg",
+  });
+  assert.equal(validateProfilePhoto("data:image/jpeg;base64,/9j/4AAQ==").valid, true);
+  assert.equal(validateProfilePhoto("javascript:alert(1)").valid, false);
+  assert.equal(validateProfilePhoto("data:image/svg+xml;base64,PHN2Zz4=").valid, false);
+});
+
+test("serializeUser includes profilePhoto defaulting to empty string", () => {
+  const user = serializeUser({
+    _id: "u1",
+    name: "Samy",
+    email: "samy@test.com",
+    role: "fan",
+  });
+  assert.deepEqual(user, {
+    _id: "u1",
+    name: "Samy",
+    email: "samy@test.com",
+    role: "fan",
+    profilePhoto: "",
+  });
 });

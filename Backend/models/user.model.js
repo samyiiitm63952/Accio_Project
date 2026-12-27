@@ -24,6 +24,11 @@ const userSchema = new mongoose.Schema({
         enum:['fan','admin'],
         default:'fan',
         required:true,
+    },
+    profilePhoto:{
+        type:String,
+        default:"",
+        maxlength:300000,
     }
 },{timestamps:true})
 

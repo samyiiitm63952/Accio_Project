@@ -7,6 +7,45 @@ import { EmptyState, ErrorBanner } from "@/components/ui/StateNotice";
 
 const MAX_CHAT_LEN = 300;
 
+function getInitials(name = "") {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "F";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function ChatAvatar({ src, name, isMine }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = Boolean(src) && failedSrc !== src;
+
+  if (showImage) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={src}
+        alt={`${name} avatar`}
+        onError={() => setFailedSrc(src)}
+        className={`h-7 w-7 shrink-0 rounded-full object-cover ring-1 ${
+          isMine ? "ring-rose-300" : "ring-zinc-200"
+        }`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+        isMine
+          ? "bg-red-600 text-white"
+          : "border border-zinc-200 bg-zinc-100 text-zinc-700"
+      }`}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
 export default function FanChat({ matchId, chats = [], token, user, onRequireAuth }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -95,42 +134,60 @@ export default function FanChat({ matchId, chats = [], token, user, onRequireAut
             const isMine =
               Boolean(user) &&
               (msg.userId === user._id || msg.userId === user.id);
+            const displayName = isMine
+              ? user?.name || msg.userName || "You"
+              : msg.userName || "Fan";
+            const avatarSrc = (isMine ? user?.profilePhoto : null) || msg.userAvatar || "";
 
             return (
               <div
                 key={msg._id || `${msg.createdAt}-${idx}`}
-                className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
+                className={`flex items-end gap-2 ${isMine ? "flex-row-reverse" : "flex-row"}`}
               >
+                <ChatAvatar src={avatarSrc} name={displayName} isMine={isMine} />
+
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
-                    isMine
-                      ? "rounded-tr-xs border border-rose-200/80 bg-rose-100/85 text-zinc-900"
-                      : "rounded-tl-xs border border-zinc-200/90 bg-white text-zinc-900"
+                  className={`flex max-w-[78%] flex-col ${
+                    isMine ? "items-end" : "items-start"
                   }`}
                 >
-                  {!isMine && (
-                    <span className="mb-0.5 block truncate text-[11px] font-semibold text-red-700">
-                      {msg.userName || "Fan"}
+                  <div
+                    className={`w-full rounded-2xl px-3.5 py-2 shadow-2xs ${
+                      isMine
+                        ? "rounded-br-xs border border-rose-200/80 bg-rose-100/85 text-zinc-900"
+                        : "rounded-bl-xs border border-zinc-200/90 bg-white text-zinc-900"
+                    }`}
+                  >
+                    <span
+                      className={`mb-0.5 block truncate text-[11px] font-semibold ${
+                        isMine ? "text-right text-red-700" : "text-red-700"
+                      }`}
+                    >
+                      {displayName}
                     </span>
-                  )}
-                  <p className="break-words text-sm leading-snug text-zinc-800">
-                    {msg.text}
-                  </p>
-                </div>
-
-                {msg.createdAt && (
-                  <div className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500 tabular-nums">
-                    <time dateTime={msg.createdAt}>
-                      {new Date(msg.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </time>
-                    {isMine && (
-                      <CheckCheck className="h-3 w-3 text-red-600" strokeWidth={2.25} aria-hidden="true" />
-                    )}
+                    <p className="break-words text-sm leading-snug text-zinc-800">
+                      {msg.text}
+                    </p>
                   </div>
-                )}
+
+                  {msg.createdAt && (
+                    <div className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500 tabular-nums">
+                      <time dateTime={msg.createdAt}>
+                        {new Date(msg.createdAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                      {isMine && (
+                        <CheckCheck
+                          className="h-3 w-3 text-red-600"
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })
