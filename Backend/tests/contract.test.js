@@ -99,7 +99,11 @@ test("Contract & 50-client realtime E2E suite", async (t) => {
     return;
   }
 
-  // 1. Health & Auth + RBAC
+  // 1. Root & Health & Auth + RBAC
+  const root = await api("/");
+  assert.equal(root.status, 200);
+  assert.equal(root.data.status, "ok");
+
   const health = await api("/api/health");
   assert.equal(health.status, 200);
   assert.equal(health.data.status, "ok");

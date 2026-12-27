@@ -20,6 +20,16 @@ export const createApp = () => {
   app.use(cors({ origin: true, credentials: true }));
   app.use(express.json());
 
+  app.get("/", (req, res) => {
+    res.json({
+      status: "ok",
+      service: "KrikBuzz Live API",
+      health: "/api/health",
+      matches: "/api/matches",
+      ws: "/ws",
+    });
+  });
+
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
   });
